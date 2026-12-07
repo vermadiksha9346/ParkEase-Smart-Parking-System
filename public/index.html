@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ParkEase | Smart Parking</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="toast" class="toast"></div>
+
+  <section id="authScreen" class="auth-layout">
+    <div class="auth-brand">
+      <a class="brand light" href="#"><span class="brand-icon">P</span> parkease</a>
+      <div class="brand-copy">
+        <span class="eyebrow light-eyebrow">PARK SMARTER. ARRIVE HAPPIER.</span>
+        <h1>Your space.<br><em>Your time.</em><br>One simple booking.</h1>
+        <p>Find, compare and reserve a parking space before you arrive. No circling. No uncertainty.</p>
+        <div class="auth-points"><span>✓ Live slot availability</span><span>✓ Clear hourly pricing</span><span>✓ Easy booking management</span></div>
+      </div>
+      <div class="auth-foot">A smarter way to park · ParkEase</div>
+    </div>
+    <div class="auth-panel">
+      <div class="auth-card">
+        <div class="mobile-brand brand"><span class="brand-icon">P</span> parkease</div>
+        <div class="auth-tabs">
+          <button class="auth-tab active" data-auth="login">Log in</button>
+          <button class="auth-tab" data-auth="register">Create account</button>
+        </div>
+        <div id="loginForm">
+          <span class="eyebrow">WELCOME BACK</span>
+          <h2>Good to see you.</h2><p class="muted">Log in to find your next parking spot.</p>
+          <form id="loginFormEl">
+            <label>Email address<input name="email" type="email" placeholder="you@example.com" required /></label>
+            <label>Password<input name="password" type="password" placeholder="Enter your password" required /></label>
+            <button class="btn primary full" type="submit">Log in to ParkEase <span>→</span></button>
+          </form>
+          <p class="switch-copy">New to ParkEase? <button class="text-btn" data-switch="register">Create an account</button></p>
+        </div>
+        <div id="registerForm" class="hidden">
+          <span class="eyebrow">GET STARTED</span>
+          <h2>Create your account.</h2><p class="muted">A few details, then your parking journey begins.</p>
+          <form id="registerFormEl">
+            <label>Full name<input name="name" placeholder="Your full name" required /></label>
+            <label>Email address<input name="email" type="email" placeholder="you@example.com" required /></label>
+            <label>Phone number <span class="optional">(optional)</span><input name="phone" type="tel" placeholder="Your mobile number" /></label>
+            <label>Password<input name="password" type="password" minlength="6" placeholder="At least 6 characters" required /></label>
+            <button class="btn primary full" type="submit">Create account <span>→</span></button>
+          </form>
+          <p class="switch-copy">Already registered? <button class="text-btn" data-switch="login">Log in</button></p>
+        </div>
+      </div>
+      <div class="auth-legal">By continuing, you agree to ParkEase's terms and privacy policy.</div>
+    </div>
+  </section>
+
+  <section id="appScreen" class="hidden">
+    <header class="topbar">
+      <a class="brand" href="#" id="homeLink"><span class="brand-icon">P</span> parkease</a>
+      <nav><button class="nav-link active" data-view="find">Find parking</button><button class="nav-link" data-view="bookings">My bookings</button><button class="nav-link admin-nav hidden" data-view="admin">Admin</button></nav>
+      <div class="profile"><span class="hello">Hello, <b id="userName">there</b></span><button class="btn outline small" id="logoutBtn">Log out</button></div>
+    </header>
+
+    <main>
+      <section class="welcome-row">
+        <div><span class="eyebrow">YOUR PARKING, SIMPLIFIED</span><h1>Find a spot. <em>Skip the stress.</em></h1><p class="muted">Choose where and when you need to park. We'll show you spaces that fit.</p></div>
+        <div class="welcome-stat"><span class="stat-dot"></span><div><b id="availableCount">—</b><small>spaces available now</small></div></div>
+      </section>
+
+      <section id="findView" class="view">
+        <div class="search-card">
+          <div class="section-kicker">01 / YOUR PARKING PLAN</div>
+          <div class="search-grid">
+            <label>Location<select id="locationFilter"><option value="all">All locations</option></select></label>
+            <label>Vehicle type<select id="vehicleFilter"><option value="all">All vehicles</option><option>Car</option><option>Bike</option><option>EV</option></select></label>
+            <label>Parking date<input type="date" id="parkingDate"></label>
+            <label>Start time<input type="time" id="parkingTime"></label>
+            <label>Duration<select id="duration"><option value="1">1 hour</option><option value="2">2 hours</option><option value="3">3 hours</option><option value="4">4 hours</option><option value="6">6 hours</option><option value="8">8 hours</option><option value="12">12 hours</option><option value="24">24 hours</option></select></label>
+            <button class="btn primary search-btn" id="searchBtn">Search spaces <span>→</span></button>
+          </div>
+          <p class="form-hint">Select a date, start time and duration to check time-specific availability.</p>
+        </div>
+
+        <div class="results-heading"><div><span class="eyebrow">02 / AVAILABLE SPACES</span><h2>Choose your parking spot</h2><p class="muted" id="resultsMessage">Browse available spaces and select one to continue.</p></div><span class="result-count" id="resultCount">Loading spaces…</span></div>
+        <div id="slotsGrid" class="slots-grid"></div>
+      </section>
+
+      <section id="bookingsView" class="view hidden">
+        <div class="results-heading"><div><span class="eyebrow">YOUR ACTIVITY</span><h2>My bookings</h2><p class="muted">View and manage your parking reservations.</p></div></div>
+        <div id="bookingsList" class="booking-list"></div>
+      </section>
+
+      <section id="adminView" class="view hidden">
+        <div class="results-heading"><div><span class="eyebrow">PARKEASE CONTROL CENTRE</span><h2>Admin overview</h2><p class="muted">Monitor parking activity and manage the slot inventory.</p></div></div>
+        <div id="adminStats" class="stats-grid"></div>
+        <div class="admin-add">
+          <h3>Add a parking slot</h3>
+          <form id="addSlotForm" class="admin-form">
+            <input name="slotNumber" placeholder="Slot number (e.g. X-01)" required />
+            <input name="location" placeholder="Location" required />
+            <select name="vehicleType"><option>Car</option><option>Bike</option><option>EV</option></select>
+            <input name="pricePerHour" type="number" min="1" placeholder="Price/hour (₹)" required />
+            <button class="btn primary" type="submit">Add slot</button>
+          </form>
+        </div>
+        <div id="adminSlotList" class="admin-slot-list"></div>
+      </section>
+    </main>
+    <footer><span class="brand"><span class="brand-icon">P</span> parkease</span><span>Park smarter. Arrive happier.</span><span>© 2026 ParkEase</span></footer>
+  </section>
+
+  <div id="bookingModal" class="modal hidden">
+    <div class="modal-backdrop" data-close="true"></div>
+    <div class="modal-card">
+      <button class="modal-close" id="closeModal">×</button>
+      <span class="eyebrow">03 / CONFIRM YOUR SPACE</span><h2>Almost parked.</h2><p class="muted">Check your booking details before confirming.</p>
+      <div id="modalSlotDetails" class="modal-slot"></div>
+      <form id="bookingForm">
+        <label>Vehicle registration number<input name="vehicleNumber" placeholder="e.g. PB10AB1234" required /></label>
+        <div class="price-summary"><span>Estimated total</span><b id="bookingTotal">₹0</b></div>
+        <button class="btn primary full" type="submit">Confirm booking <span>→</span></button>
+      </form>
+    </div>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
