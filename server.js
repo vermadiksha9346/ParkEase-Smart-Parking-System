@@ -1,8 +1,9 @@
-require("dotenv").config();
+const path = require("path");
+require("dotenv").config({ path: path.join(__dirname, ".env") });
 const express = require("express");
 const mongoose = require("mongoose");
-const path = require("path");
 const Booking = require("./models/Booking");
+const ParkingSlot = require("./models/ParkingSlot");
 
 const authRoutes = require("./routes/auth");
 const slotRoutes = require("./routes/slots");
@@ -68,25 +69,45 @@ if (!JWT_SECRET || JWT_SECRET.length < 32) {
 }
 
 mongoose.connection.on("disconnected", () => console.error("MongoDB connection lost."));
-mongoose.connection.on("error", error => console.error("MongoDB connection error:", error.name));
+function safeMongoErrorMessage(error) {
+  let message = String(error?.message || "Unknown MongoDB error")
+    .replace(/mongodb(?:\+srv)?:\/\/[^\s"'<>]+/gi, "[MongoDB URI redacted]")
+    .replace(/[A-Za-z0-9._%+-]+:[^@\s]+@/g, "[credentials redacted]@");
+  try {
+    const uri = new URL(process.env.MONGO_URI);
+    [uri.hostname, decodeURIComponent(uri.username), decodeURIComponent(uri.password)]
+      .filter(Boolean)
+      .forEach(secret => { message = message.split(secret).join("[MongoDB connection detail redacted]"); });
+  } catch (_) { /* Keep the sanitized message when the URI itself is malformed. */ }
+  return message;
+}
+
+function logMongoError(label, error) {
+  const name = error?.name || "MongoDBError";
+  const code = error?.code ? ` (${error.code})` : "";
+  console.error(`${label}: ${name}${code}: ${safeMongoErrorMessage(error)}`);
+}
+
+mongoose.connection.on("error", error => logMongoError("MongoDB connection error", error));
 
 async function start() {
   try {
     await mongoose.connect(MONGO_URI, { dbName: "Parkease" });
     console.log(`MongoDB connected: ${mongoose.connection.name}`);
-    await Booking.updateMany(
-      { status: "confirmed", endTime: { $lte: new Date() } },
-      { $set: { status: "completed" } }
-    );
+    const reconcileParkingState = async () => {
+      const now = new Date();
+      await Booking.updateMany({ status: "confirmed", endTime: { $lte: now } }, { $set: { status: "expired" } });
+      const occupiedSlotIds = await Booking.distinct("slot", { status: "checked-in" });
+      await ParkingSlot.updateMany({ _id: { $in: occupiedSlotIds }, status: "available" }, { $set: { "liveStatus.occupied": true, "liveStatus.updatedAt": now } });
+      await ParkingSlot.updateMany({ "liveStatus.occupied": true, _id: { $nin: occupiedSlotIds } }, { $set: { "liveStatus.occupied": false, "liveStatus.updatedAt": now } });
+    };
+    await reconcileParkingState();
     setInterval(() => {
-      Booking.updateMany(
-        { status: "confirmed", endTime: { $lte: new Date() } },
-        { $set: { status: "completed" } }
-      ).catch(error => console.error("Could not complete expired bookings:", error.name));
+      reconcileParkingState().catch(error => console.error("Could not reconcile parking state:", error.name));
     }, 60000);
     app.listen(PORT, () => console.log(`ParkEase is running at http://localhost:${PORT}`));
   } catch (error) {
-    console.error("MongoDB connection failed:", error.name);
+    logMongoError("MongoDB connection failed", error);
     process.exit(1);
   }
 }

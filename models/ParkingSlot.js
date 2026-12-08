@@ -11,6 +11,10 @@ const parkingSlotSchema = new mongoose.Schema({
   liveStatus: {
     occupied: { type: Boolean, default: false },
     updatedAt: { type: Date, default: Date.now }
+  },
+  bookingLock: {
+    token: { type: String },
+    expiresAt: { type: Date }
   }
 }, { timestamps: true });
 

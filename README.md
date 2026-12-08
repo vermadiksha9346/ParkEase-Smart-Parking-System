@@ -17,8 +17,12 @@ ParkEase is a full-stack parking reservation website built with **Node.js, Expre
 - Location list loaded dynamically from MongoDB (seed creates four locations).
 - Time-aware slot availability: overlapping confirmed bookings are excluded.
 - Booking confirmation, price calculation and cancellation.
-- User booking history.
-- Admin dashboard with aggregate statistics and slot add/delete controls.
+- User booking history split into upcoming and completed/cancelled bookings, with live countdowns and QR passes.
+- Automatic completion and slot release after booking expiry or cancellation.
+- QR verified vehicle entry/exit, duplicate check-in protection, duration tracking and final charge calculation.
+- Live availability refresh, location/vehicle/time filters, location/slot search and maximum hourly price filter.
+- User favorite parking locations.
+- Admin dashboard with database-backed statistics, location occupancy chart, recent bookings and QR check-in/check-out.
 - Embedded booking-time `slotSnapshot` plus references to user and slot.
 - Embedded `liveStatus` subdocument in parking slots.
 - MongoDB indexes, query filters, aggregation pipeline and seed batch insertion.
@@ -47,15 +51,17 @@ ParkEase is a full-stack parking reservation website built with **Node.js, Expre
    Copy-Item .env.example .env
    ```
 
-6. Open `.env`. Keep the local MongoDB URI if MongoDB is running locally:
+6. Open `.env`. For a local MongoDB service, use:
 
    ```env
    PORT=8000
    MONGO_URI=mongodb://127.0.0.1:27017/parkease
-   JWT_SECRET=write_a_long_random_secret_here
+   JWT_SECRET=replace_with_at_least_32_random_characters
+   SEED_ADMIN_EMAIL=admin@parkease.com
+   SEED_ADMIN_PASSWORD=Admin@123
    ```
 
-   If you use MongoDB Atlas, replace `MONGO_URI` with your own connection string. Do not share your `.env` file or database password.
+   For MongoDB Atlas, set `MONGO_URI` to your existing Atlas connection string; the application selects the existing `Parkease` database. `JWT_SECRET` must be at least 32 characters. Keep `.env` private and never commit or share database credentials.
 
 7. Insert sample data:
 
@@ -63,7 +69,7 @@ ParkEase is a full-stack parking reservation website built with **Node.js, Expre
    npm run seed
    ```
 
-   Expected result: `Seed complete: 24 parking slots created.`
+   The seed adds any missing demo slots and creates the admin only when the configured email is not already in use. It never deletes existing parking slots, users or bookings, and is safe to run again.
 
 8. Start the website:
 
@@ -80,7 +86,39 @@ ParkEase is a full-stack parking reservation website built with **Node.js, Expre
 - Email: `admin@parkease.com`
 - Password: `Admin@123`
 
-Change this password before using the project beyond a local demonstration. The seed script creates the demo admin only if it does not already exist.
+These are the seed defaults; override them with `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` in `.env`. The seed hashes the password and does not replace an existing account. Change the demo password before using the project beyond a local demonstration.
+
+## API endpoints
+
+| Method | Endpoint | Access | Purpose |
+|---|---|---|---|
+| GET | `/api/health` | Public | Live MongoDB connection status |
+| POST | `/api/auth/register` | Public | Create a user account |
+| POST | `/api/auth/login` | Public | Authenticate and issue a JWT |
+| GET | `/api/auth/me` | User | Return the authenticated profile |
+| PATCH | `/api/auth/profile` | User | Update account name and phone number |
+| GET/POST | `/api/auth/vehicles` | User | List current account (via `/me`) or add a saved vehicle |
+| PATCH/DELETE | `/api/auth/vehicles/:vehicleId` | Owner | Edit or remove a saved vehicle |
+| POST | `/api/auth/logout` | User | Confirm logout (the browser also clears its JWT) |
+| GET | `/api/slots/locations` | Public | List locations with available inventory |
+| GET | `/api/slots` | Public | Search parking slots; accepts `location`, `vehicleType`, `startTime`, `endTime`, `search`, `maxPrice`, and `availability` |
+| GET | `/api/slots/:id` | Public | Get parking slot details |
+| POST | `/api/bookings` | User | Create a booking; server checks overlap and calculates price |
+| GET | `/api/bookings/mine` | User | List only the authenticated user's bookings |
+| GET | `/api/bookings/summary` | User | Return booking counts and completed-charge/booked-value summaries |
+| GET | `/api/bookings/summary` | User | Return booking counts and recorded booking/charge totals |
+| PATCH | `/api/bookings/:id/cancel` | Owner | Cancel an eligible future booking |
+| POST | `/api/bookings/verify` | Admin | Verify a QR pass and record vehicle entry or exit |
+| PATCH | `/api/auth/favorites` | User | Add or remove a favorite location |
+| GET | `/api/admin/stats` | Admin | Database-backed user, slot, booking, revenue and location occupancy statistics |
+| GET/POST | `/api/admin/slots` | Admin | List or add parking slots |
+| PATCH/DELETE | `/api/admin/slots/:id` | Admin | Edit or delete a parking slot |
+| GET | `/api/admin/bookings` | Admin | Search and filter booking records |
+| PATCH | `/api/admin/bookings/:id/status` | Admin | Cancel an eligible upcoming booking; QR verification manages entry and exit |
+| GET | `/api/admin/users` | Admin | Search registered user records (passwords are excluded) |
+| GET | `/api/admin/vehicles` | Admin | Search the account vehicles registered in MongoDB |
+
+Booking creation atomically acquires a short-lived lock on the parking-slot document before checking conflicts and inserting a booking. This serializes simultaneous requests for the same slot without requiring replica-set transactions, and the lock expires if the server stops unexpectedly.
 
 ## MongoDB syllabus mapping
 
@@ -210,3 +248,12 @@ python python_report.py
 - This is an academic/demo application. It does not process online payments or connect to physical parking sensors/barriers.
 - Availability is calculated from confirmed booking time ranges. It is not a real sensor-based live feed.
 - For a real deployment, add email verification, password reset, rate limiting, stronger admin account management, payment gateway integration, audit logs and production hosting.
+
+## Additional user and admin features
+
+- The user dashboard uses `/api/bookings/summary` for counts and completed charges. Saved vehicles are embedded in each user's existing document; older users continue to work with an empty vehicles list until they add one.
+- User profile and vehicle endpoints: `PATCH /api/auth/profile`, `GET/POST /api/auth/vehicles`, and `PATCH/DELETE /api/auth/vehicles/:vehicleId`.
+- `/api/slots` accepts `availability=available|all`; all mode marks occupied, booked-for-selected-time, and maintenance spaces as unavailable for booking.
+- Admin vehicle inventory is available at `GET /api/admin/vehicles` and is protected by the admin router's role middleware.
+- Confirmed no-show bookings expire to `expired`; checked-in bookings remain occupied until QR exit is verified. A periodic reconciliation repairs slot occupancy after interrupted entry/exit updates.
+- Run the automated unit/schema checks with `npm test`. The tests do not connect to MongoDB or modify records.
