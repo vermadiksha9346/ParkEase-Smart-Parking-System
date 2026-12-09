@@ -182,10 +182,10 @@ function renderSlots() {
     const label = availability === "booked" ? "Booked for time" : availability[0].toUpperCase() + availability.slice(1);
     const canBook = availability === "available";
     return `<article class="slot-card availability-${availability}">
-      <div class="slot-top"><span class="slot-code">${escapeHtml(slot.slotNumber)}</span><span class="availability-pill ${availability}">${escapeHtml(label)}</span><button class="favorite-btn" data-favorite="${escapeHtml(slot.location)}" aria-label="Toggle favorite">${favoriteLocations.includes(slot.location) ? "★" : "☆"}</button></div>
+      <div class="slot-top"><span class="slot-code">${escapeHtml(slot.slotNumber)}</span><span class="availability-pill ${availability}">${escapeHtml(label)}</span><button class="favorite-btn ${favoriteLocations.includes(slot.location) ? "active" : ""}" data-favorite="${escapeHtml(slot.location)}" aria-label="Toggle favorite"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z"/></svg></button></div>
       <div class="slot-location">${escapeHtml(slot.location)}</div><div class="slot-address">${escapeHtml(slot.address || "Convenient parking location")}</div>
       <div class="slot-tags"><span class="tag">${escapeHtml(slot.vehicleType)}</span>${(slot.features || []).slice(0,2).map(feature => `<span class="tag">${escapeHtml(feature)}</span>`).join("")}</div>
-      <div class="slot-bottom"><div class="price">₹${slot.pricePerHour}<small> / hour</small></div>${canBook ? `<button class="btn primary" data-book="${slot._id}">Select space →</button>` : `<button class="btn outline" disabled>Unavailable</button>`}</div>
+      <div class="slot-bottom"><div class="price">₹${slot.pricePerHour}<small> / hour</small></div>${canBook ? `<button class="btn primary" data-book="${slot._id}">Select space <svg class="icon-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>` : `<button class="btn outline" disabled>Unavailable</button>`}</div>
     </article>`;
   }).join("");
   grid.querySelectorAll("[data-book]").forEach(button => button.addEventListener("click", () => openBooking(button.dataset.book)));
