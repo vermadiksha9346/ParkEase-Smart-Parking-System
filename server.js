@@ -11,24 +11,34 @@ const bookingRoutes = require("./routes/bookings");
 const adminRoutes = require("./routes/admin");
 
 const app = express();
+const allowedFrontendOrigins = new Set([
+  "https://park-ease-smart-parking-system.vercel.app",
+  "https://park-ease-smart-parking-system-kza3cc6js-parkease2.vercel.app",
+  ...(process.env.FRONTEND_ORIGINS || "").split(",").map(origin => origin.trim()).filter(Boolean)
+]);
+function isAllowedFrontendOrigin(origin) {
+  if (allowedFrontendOrigins.has(origin)) return true;
+  try {
+    const parsed = new URL(origin);
+    return parsed.protocol === "https:" &&
+      parsed.origin === origin &&
+      /^park-ease-smart-parking-system(?:-[a-z0-9-]+)?\.vercel\.app$/i.test(parsed.hostname);
+  } catch (_) {
+    return false;
+  }
+}
 app.use((req, res, next) => {
-  res.setHeader(
-    "Access-Control-Allow-Origin",
-    "https://park-ease-smart-parking-system-kza3cc6js-parkease2.vercel.app"
-  );
-
-  res.setHeader(
-    "Access-Control-Allow-Methods",
-    "GET, POST, PUT, PATCH, DELETE, OPTIONS"
-  );
-
-  res.setHeader(
-    "Access-Control-Allow-Headers",
-    "Content-Type, Authorization"
-  );
-
-  res.setHeader("Vary", "Origin");
-
+  const origin = req.headers.origin;
+  res.vary("Origin");
+  if (origin && !isAllowedFrontendOrigin(origin)) {
+    return res.status(403).json({ message: "This website is not allowed to access the API." });
+  }
+  if (origin) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+    res.setHeader("Access-Control-Max-Age", "600");
+  }
   if (req.method === "OPTIONS") {
     return res.sendStatus(204);
   }
